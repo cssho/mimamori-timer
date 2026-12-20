@@ -75,8 +75,8 @@ public class GuardService extends AccessibilityService {
         long used = monitor.refresh();
         rollDay(LocalDate.now());
         config.addLogReboot();
-        if (used >= limitMs()) notifier.send(Notifier.HIGH, "上限の後に再起動されました",
-                "今日の使用時間は" + used / 60_000 + "分です。見守りタイマーは再開しました");
+        if (used >= limitMs()) notifier.send(Notifier.HIGH, getString(R.string.notify_reboot_title),
+                getString(R.string.notify_reboot_body, used / 60_000));
     }
 
     private long limitMs() {
@@ -87,8 +87,8 @@ public class GuardService extends AccessibilityService {
     private void rollDay(LocalDate today) {
         String day = config.logDay();
         if (day.equals(today.toString())) return;
-        if (!day.isEmpty()) notifier.send(Notifier.LOW, day + " のまとめ",
-                "使用時間 " + config.logUsedMinutes() + "分、再起動 " + config.logReboots() + "回");
+        if (!day.isEmpty()) notifier.send(Notifier.LOW, getString(R.string.notify_summary_title, day),
+                getString(R.string.notify_summary_body, config.logUsedMinutes(), config.logReboots()));
         config.startLog(today);
     }
 
@@ -102,7 +102,7 @@ public class GuardService extends AccessibilityService {
             if (!monitor.hasAccess()) {
                 // 使用履歴を読めないと時間を計れないため、許可されるまで対象アプリを止める
                 notifier.sendThrottled("usage_off", Notifier.HIGH,
-                        "使用状況の許可がオフです", "見守りタイマーが時間を計れません");
+                        getString(R.string.notify_usage_off_title), getString(R.string.notify_usage_off_body));
                 monitorExemptOnly();
                 return;
             }
@@ -112,16 +112,16 @@ public class GuardService extends AccessibilityService {
             int usedMinutes = (int) (used / 60_000);
             if (usedMinutes != config.logUsedMinutes()) config.setLogUsedMinutes(usedMinutes);
             if (monitor.takeBurst()) notifier.sendThrottled("burst", Notifier.HIGH,
-                    "Family Linkが連続で開かれました", "制限を外す操作の可能性があります");
+                    getString(R.string.notify_burst_title), getString(R.string.notify_burst_body));
             long left = limitMs() - used;
             boolean restrictedApp = !monitor.isExempt(monitor.foreground());
             if (left <= 0 && restrictedApp) {
-                show("今日の利用時間は終わりです\n\n使った時間：" + used / 60_000 + "分");
+                show(getString(R.string.block_over, used / 60_000));
             } else {
                 hide();
                 if (left > 0 && left <= WARN_MS && restrictedApp && !today.equals(warnedDay)) {
                     warnedDay = today;
-                    Toast.makeText(this, "あと約" + (left / 60_000 + 1) + "分で終わりです",
+                    Toast.makeText(this, getString(R.string.warn_left, left / 60_000 + 1),
                             Toast.LENGTH_LONG).show();
                 }
             }
@@ -134,12 +134,12 @@ public class GuardService extends AccessibilityService {
         boolean exempt = windowPkg == null || UsageMonitor.alwaysAllowed(this).contains(windowPkg)
                 || config.allowed().contains(windowPkg);
         if (exempt) hide();
-        else show("「使用状況へのアクセス」がオフです\n\n保護者に設定を戻してもらってください");
+        else show(getString(R.string.block_no_access));
     }
 
     /**
      * 設定アプリでこのアプリの名前が出る画面は、止める操作につながるため閉じる。
-     * 画面の文言は機種ごとに違うので、名前だけで判定する。保護者の認証後5分間は通す。
+     * 画面の文言は機種ごとに違うので、名前（全言語分）だけで判定する。保護者の認証後5分間は通す。
      */
     private void protectSelf() {
         if (!config.hasPin() || config.parentUnlocked()) return;
@@ -148,12 +148,14 @@ public class GuardService extends AccessibilityService {
                 || !isSettings(root.getPackageName().toString())) return;
         StringBuilder screen = new StringBuilder();
         collectText(root, screen, 0);
-        if (screen.indexOf(getString(R.string.app_name)) < 0) return;
+        boolean mine = false;
+        for (String name : getResources().getStringArray(R.array.app_names)) mine |= screen.indexOf(name) >= 0;
+        if (!mine) return;
         performGlobalAction(GLOBAL_ACTION_HOME);
         Log.i(TAG, "settings page closed");
-        notifier.sendThrottled("settings", Notifier.MID, "見守りタイマーの設定画面が開かれました",
-                "止める操作につながるため、自動で閉じました");
-        Toast.makeText(this, "変更するには、見守りタイマーで保護者PINを入力してください",
+        notifier.sendThrottled("settings", Notifier.MID, getString(R.string.notify_settings_title),
+                getString(R.string.notify_settings_body));
+        Toast.makeText(this, getString(R.string.protect_toast),
                 Toast.LENGTH_LONG).show();
     }
 
@@ -183,8 +185,8 @@ public class GuardService extends AccessibilityService {
         message.setGravity(Gravity.CENTER);
         message.setPadding(0, 0, 0, pad);
         v.addView(message);
-        v.addView(button("ホームに戻る", () -> performGlobalAction(GLOBAL_ACTION_HOME)));
-        v.addView(button("保護者が延長する", () -> {
+        v.addView(button(getString(R.string.block_home), () -> performGlobalAction(GLOBAL_ACTION_HOME)));
+        v.addView(button(getString(R.string.block_extend), () -> {
             performGlobalAction(GLOBAL_ACTION_HOME);
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }));
@@ -219,7 +221,7 @@ public class GuardService extends AccessibilityService {
     @Override public boolean onUnbind(Intent intent) {
         if (notifier != null && !HeartbeatReceiver.serviceEnabled(this))
             notifier.sendThrottled("service_off", Notifier.HIGH,
-                    "見守りタイマーが止められました", "ユーザー補助がオフにされました");
+                    getString(R.string.notify_stopped_title), getString(R.string.notify_stopped_body));
         return super.onUnbind(intent);
     }
 

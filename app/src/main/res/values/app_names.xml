@@ -1,0 +1,7 @@
+<resources>
+    <!-- 全言語のアプリ名。端末の言語を変えても設定画面の保護が外れないように、すべてと照合する。 -->
+    <string-array name="app_names" translatable="false">
+        <item>Mimamori Timer</item>
+        <item>見守りタイマー</item>
+    </string-array>
+</resources>

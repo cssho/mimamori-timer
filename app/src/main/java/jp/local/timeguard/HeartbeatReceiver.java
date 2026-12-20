@@ -51,9 +51,9 @@ public class HeartbeatReceiver extends BroadcastReceiver {
             n.heartbeat(r::finish);
         } else {
             if (!service) n.sendThrottled("service_off", Notifier.HIGH,
-                    "見守りタイマーが止まっています", "ユーザー補助がオフです。制限は動いていません");
+                    c.getString(R.string.notify_not_running_title), c.getString(R.string.notify_not_running_body));
             if (!usage) n.sendThrottled("usage_off", Notifier.HIGH,
-                    "使用状況の許可がオフです", "見守りタイマーが時間を計れません");
+                    c.getString(R.string.notify_usage_off_title), c.getString(R.string.notify_usage_off_body));
             // 送信は同じ直列スレッドで行われるため、最後に終了を積む
             n.afterPending(r::finish);
         }

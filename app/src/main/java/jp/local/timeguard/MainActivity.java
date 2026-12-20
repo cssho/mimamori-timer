@@ -54,30 +54,30 @@ public class MainActivity extends Activity {
         int limit = config.limitMinutes() + config.extraMinutes(LocalDate.now());
         if (access) {
             long used = monitor.refresh() / 60_000;
-            text("今日の残り " + Math.max(0, limit - used) + "分", 28);
-            text("使った時間 " + used + "分 ／ 上限 " + limit + "分", 16);
+            text(getString(R.string.main_left, Math.max(0, limit - used)), 28);
+            text(getString(R.string.main_used, used, limit), 16);
         }
-        if (!access) text("⚠ 「使用状況へのアクセス」がオフです", 16);
-        if (!running) text("⚠ ユーザー補助がオフのため、制限は動いていません", 16);
+        if (!access) text(getString(R.string.main_no_access), 16);
+        if (!running) text(getString(R.string.main_not_running), 16);
         if (!config.hasPin()) {
-            button("保護者PINを設定する", this::choosePin);
+            button(getString(R.string.main_set_pin), this::choosePin);
             return;
         }
-        button("今日だけ15分延長", () -> withPin(() -> config.addExtraMinutes(LocalDate.now(), 15)));
-        button("今日だけ30分延長", () -> withPin(() -> config.addExtraMinutes(LocalDate.now(), 30)));
-        button("1日の上限を変更", () -> withPin(() -> askNumber("1日の上限（分）", false, v -> {
+        button(getString(R.string.main_extend, 15), () -> withPin(() -> config.addExtraMinutes(LocalDate.now(), 15)));
+        button(getString(R.string.main_extend, 30), () -> withPin(() -> config.addExtraMinutes(LocalDate.now(), 30)));
+        button(getString(R.string.main_change_limit), () -> withPin(() -> askNumber(getString(R.string.limit_title), false, v -> {
             try {
                 int m = Integer.parseInt(v);
                 if (m < 0 || m > 1440) throw new NumberFormatException();
                 config.setLimitMinutes(m);
             } catch (NumberFormatException e) {
-                toast("0〜1440の数字を入力してください");
+                toast(getString(R.string.limit_invalid));
             }
         })));
-        button("時間に含めないアプリを選ぶ", () -> withPin(this::chooseAllowed));
-        button("保護者への通知", () -> withPin(this::showNotify));
-        button("保護者PINを変更", () -> withPin(this::choosePin));
-        button("端末の設定を5分間変更できるようにする", () -> withPin(() -> {
+        button(getString(R.string.main_choose_exempt), () -> withPin(this::chooseAllowed));
+        button(getString(R.string.main_notifications), () -> withPin(this::showNotify));
+        button(getString(R.string.main_change_pin), () -> withPin(this::choosePin));
+        button(getString(R.string.main_unlock_settings), () -> withPin(() -> {
             config.unlockForParent();
             startActivity(new Intent(Settings.ACTION_SETTINGS));
         }));
@@ -89,37 +89,37 @@ public class MainActivity extends Activity {
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         url.setHint("https://hc-ping.com/…");
         url.setText(n.pingUrl());
-        new AlertDialog.Builder(this).setTitle("保護者への通知")
-                .setMessage("ntfyの宛先名：\n" + n.topic() + "\n\nHealthchecks.ioのURL：")
+        new AlertDialog.Builder(this).setTitle(getString(R.string.main_notifications))
+                .setMessage(getString(R.string.notify_dialog, n.topic()))
                 .setView(url)
-                .setPositiveButton("保存して試す", (d, w) -> {
-                    if (!n.setPingUrl(url.getText().toString().trim())) { toast("URLが正しくありません"); return; }
-                    n.send(Notifier.MID, "テスト通知", "見守りタイマーからの通知は届いています");
+                .setPositiveButton(getString(R.string.save_and_test), (d, w) -> {
+                    if (!n.setPingUrl(url.getText().toString().trim())) { toast(getString(R.string.url_invalid)); return; }
+                    n.send(Notifier.MID, getString(R.string.notify_test_title), getString(R.string.notify_test_body));
                     n.heartbeat(() -> { });
-                    toast("送信しました");
+                    toast(getString(R.string.sent));
                 })
-                .setNegativeButton("閉じる", null).show();
+                .setNegativeButton(getString(R.string.close), null).show();
     }
 
     private void choosePin() {
-        askNumber("新しい保護者PIN（6桁以上）", true, first -> {
-            if (first.length() < 6) { toast("6桁以上にしてください"); return; }
-            askNumber("もう一度入力", true, second -> {
-                if (!first.equals(second)) { toast("一致しません"); return; }
+        askNumber(getString(R.string.pin_new), true, first -> {
+            if (first.length() < 6) { toast(getString(R.string.pin_short)); return; }
+            askNumber(getString(R.string.pin_again), true, second -> {
+                if (!first.equals(second)) { toast(getString(R.string.pin_mismatch)); return; }
                 config.setPin(first);
-                toast("設定しました");
+                toast(getString(R.string.pin_set));
             });
         });
     }
 
     private void withPin(Runnable action) {
         long wait = config.lockedOutMs();
-        if (wait > 0) { toast("あと" + (wait / 60_000 + 1) + "分待ってください"); return; }
-        askNumber("保護者PIN", true, pin -> {
+        if (wait > 0) { toast(getString(R.string.pin_wait, wait / 60_000 + 1)); return; }
+        askNumber(getString(R.string.pin_title), true, pin -> {
             if (config.checkPin(pin)) { action.run(); return; }
-            toast("PINが違います");
+            toast(getString(R.string.pin_wrong));
             if (config.lockedOutMs() > 0) new Notifier(this).send(Notifier.MID,
-                    "保護者PINを5回間違えました", "5分間入力できなくしました");
+                    getString(R.string.notify_pin_title), getString(R.string.notify_pin_body));
         });
     }
 
@@ -136,12 +136,12 @@ public class MainActivity extends Activity {
         Set<String> allowed = config.allowed();
         boolean[] checked = new boolean[pkgs.size()];
         for (int i = 0; i < checked.length; i++) checked[i] = allowed.contains(pkgs.get(i));
-        new AlertDialog.Builder(this).setTitle("上限後も使えるアプリ")
+        new AlertDialog.Builder(this).setTitle(getString(R.string.exempt_title))
                 .setMultiChoiceItems(apps.keySet().toArray(new String[0]), checked, (d, i, on) -> {
                     if (on) allowed.add(pkgs.get(i)); else allowed.remove(pkgs.get(i));
                 })
-                .setPositiveButton("保存", (d, w) -> { config.setAllowed(allowed); render(); })
-                .setNegativeButton("キャンセル", null).show();
+                .setPositiveButton(getString(R.string.save), (d, w) -> { config.setAllowed(allowed); render(); })
+                .setNegativeButton(getString(R.string.cancel), null).show();
     }
 
     private void askNumber(String title, boolean secret, Consumer<String> done) {
@@ -149,8 +149,8 @@ public class MainActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_NUMBER
                 | (secret ? InputType.TYPE_NUMBER_VARIATION_PASSWORD : 0));
         new AlertDialog.Builder(this).setTitle(title).setView(input)
-                .setPositiveButton("OK", (d, w) -> { done.accept(input.getText().toString()); render(); })
-                .setNegativeButton("キャンセル", null).show();
+                .setPositiveButton(android.R.string.ok, (d, w) -> { done.accept(input.getText().toString()); render(); })
+                .setNegativeButton(getString(R.string.cancel), null).show();
     }
 
     private void text(String s, int sp) {

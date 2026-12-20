@@ -28,11 +28,13 @@ final class Notifier {
     private static final long REPEAT_MS = 30 * 60_000L;
     private static final int MAX_QUEUE = 50;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    private final Context context;
     private final SharedPreferences p;
     /** 初回ロック解除前でも読める領域。信号の送り先だけを写しておく。 */
     private final SharedPreferences early;
 
     Notifier(Context c) {
+        context = c;
         p = c.getSharedPreferences("notify", Context.MODE_PRIVATE);
         early = earlyPrefs(c);
         if (!pingUrl().equals(early.getString("ping_url", "")))
@@ -76,12 +78,13 @@ final class Notifier {
 
     void send(int priority, String title, String body) {
         String at = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+        String message = context.getString(R.string.notify_format, body, at);
         IO.execute(() -> {
             try {
                 JSONArray q = queue();
                 while (q.length() >= MAX_QUEUE) q.remove(0);
                 q.put(new JSONObject().put("topic", topic()).put("title", title)
-                        .put("message", body + "（" + at + "）").put("priority", priority));
+                        .put("message", message).put("priority", priority));
                 save(q);
             } catch (JSONException e) {
                 Log.e(TAG, "enqueue failed", e);

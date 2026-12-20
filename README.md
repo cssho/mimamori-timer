@@ -5,7 +5,7 @@ English | [日本語](README.ja.md)
 A parental control app that limits daily screen time on a child's Android device.
 It is meant to be used alongside Google Family Link. Family Link's limits can be lifted for a while after the device restarts, and this app keeps the limit in place during that time.
 
-The app's interface and notifications are in Japanese only. Its on-device name is 見守りタイマー.
+The app's interface and notifications are available in English and Japanese, following the language of the child's device. In Japanese the app is named 見守りタイマー.
 
 ## Features
 
@@ -32,7 +32,7 @@ An update installs over an existing copy only if it is signed with the same key.
 1. Install and open the APK, then set a parent PIN
 2. Allow usage access and enable the accessibility service
 3. Exclude the app from battery optimization
-4. On the parent's phone, subscribe in ntfy to the topic shown under 保護者への通知 (parent notifications)
+4. On the parent's phone, subscribe in ntfy to the topic shown under "Parent notifications"
 5. Create a check in Healthchecks.io (Period 30 minutes, Grace 1 hour) and enter its ping URL in the app
 6. Turn off USB debugging and developer options
 
@@ -47,7 +47,7 @@ The app does not send the list of apps, screen contents, or messages.
 
 ## Limitations
 
-- Tested on one device only: AQUOS sense10 (Android 16)
+- Tested on one physical device only: AQUOS sense10 (Android 16), in Japanese. English was checked on an Android 16 emulator
 - It can take about an hour and a half to notice that the signal has stopped
 - After a restart, the app only sends the signal until the device is unlocked for the first time
 - A call already in progress when the limit is reached may not be cut off
