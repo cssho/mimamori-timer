@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
 
     private void render() {
         root.removeAllViews();
+        Recovery.restoreIfStopped(this);
         UsageMonitor monitor = new UsageMonitor(this, config);
         boolean access = monitor.hasAccess();
         String enabled = Settings.Secure.getString(getContentResolver(),
@@ -59,6 +60,7 @@ public class MainActivity extends Activity {
         }
         if (!access) text(getString(R.string.main_no_access), 16);
         if (!running) text(getString(R.string.main_not_running), 16);
+        if (!Recovery.available(this)) text(getString(R.string.main_no_recovery), 14);
         if (!config.hasPin()) {
             button(getString(R.string.main_set_pin), this::choosePin);
             return;

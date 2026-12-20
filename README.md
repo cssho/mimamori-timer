@@ -15,6 +15,7 @@ The app's interface and notifications are available in English and Japanese, fol
 - Protects setting changes and time extensions with a parent PIN (6 digits or more)
 - Notifies the parent through [ntfy](https://ntfy.sh/) of events such as a restart after the limit, revoked permissions, or an attempt to open this app's settings pages
 - Sends a signal to [Healthchecks.io](https://healthchecks.io/) about every 15 to 26 minutes, so the parent is alerted if it stops
+- Turns its accessibility service back on if it gets switched off, for example after safe mode (needs a one-time setup from a PC)
 
 ## Build
 
@@ -34,7 +35,11 @@ An update installs over an existing copy only if it is signed with the same key.
 3. Exclude the app from battery optimization
 4. On the parent's phone, subscribe in ntfy to the topic shown under "Parent notifications"
 5. Create a check in Healthchecks.io (Period 30 minutes, Grace 1 hour) and enter its ping URL in the app
-6. Turn off USB debugging and developer options
+6. To enable automatic recovery, run this once from a PC:
+   ```
+   adb shell pm grant jp.local.timeguard android.permission.WRITE_SECURE_SETTINGS
+   ```
+7. Turn off USB debugging and developer options
 
 Anyone who knows the ntfy topic can read the notifications. Keep the topic and the ping URL private.
 
@@ -54,6 +59,8 @@ The app does not send the list of apps, screen contents, or messages.
 - The app does not use device administrator rights, so it cannot prevent every way of stopping it
 - Before using it, explain the limit and the notifications to the person whose device it is
 - Provided without warranty
+- The app does not run in safe mode, so preinstalled apps such as Chrome may be usable there. It recovers after a normal restart
+- With automatic recovery on, the accessibility service comes back even if a parent turns it off. To stop the app, unlock settings with the parent PIN and uninstall it
 
 ## License
 

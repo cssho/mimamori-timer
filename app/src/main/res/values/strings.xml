@@ -55,4 +55,7 @@
     <string name="exempt_title">Apps allowed after the limit</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
+    <string name="notify_restored_title">The limit had been stopped and is running again</string>
+    <string name="notify_restored_body">The accessibility service had been turned off, for example by safe mode or in settings, and was turned back on</string>
+    <string name="main_no_recovery">⚠ Automatic recovery is not set up. See the README for the command to run from a PC</string>
 </resources>

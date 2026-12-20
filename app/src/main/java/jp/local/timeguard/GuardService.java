@@ -44,7 +44,9 @@ public class GuardService extends AccessibilityService {
         config = new Config(this);
         monitor = new UsageMonitor(this, config);
         notifier = new Notifier(this);
-        notifier.retry();
+        notifier.retry(() -> { });
+        if (Recovery.onRunning(this)) notifier.sendThrottled("restored", Notifier.HIGH,
+                getString(R.string.notify_restored_title), getString(R.string.notify_restored_body));
         HeartbeatReceiver.schedule(this, 20_000);
         detectReboot();
         handler.removeCallbacks(tick);
@@ -219,9 +221,11 @@ public class GuardService extends AccessibilityService {
     @Override public void onInterrupt() { }
 
     @Override public boolean onUnbind(Intent intent) {
-        if (notifier != null && !HeartbeatReceiver.serviceEnabled(this))
+        if (notifier != null && !HeartbeatReceiver.serviceEnabled(this)) {
+            HeartbeatReceiver.schedule(this, 5_000); // すぐに自動復旧を試す
             notifier.sendThrottled("service_off", Notifier.HIGH,
                     getString(R.string.notify_stopped_title), getString(R.string.notify_stopped_body));
+        }
         return super.onUnbind(intent);
     }
 

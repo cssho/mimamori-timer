@@ -55,4 +55,7 @@
     <string name="exempt_title">上限後も使えるアプリ</string>
     <string name="save">保存</string>
     <string name="cancel">キャンセル</string>
+    <string name="notify_restored_title">止められていた制限を再開しました</string>
+    <string name="notify_restored_body">セーフモードや設定の操作でユーザー補助がオフになっていたため、自動で戻しました</string>
+    <string name="main_no_recovery">⚠ 自動復旧は未設定です。PCで実行するコマンドはREADMEにあります</string>
 </resources>

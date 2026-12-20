@@ -41,7 +41,7 @@ final class Notifier {
             early.edit().putString("ping_url", pingUrl()).apply();
     }
 
-    private static SharedPreferences earlyPrefs(Context c) {
+    static SharedPreferences earlyPrefs(Context c) {
         return c.createDeviceProtectedStorageContext().getSharedPreferences("early", Context.MODE_PRIVATE);
     }
 
@@ -93,9 +93,16 @@ final class Notifier {
         });
     }
 
-    void afterPending(Runnable done) { IO.execute(done); }
-
-    void retry() { IO.execute(this::drain); }
+    /** 残っている通知を送り直す。 */
+    void retry(Runnable done) {
+        IO.execute(() -> {
+            try {
+                drain();
+            } finally {
+                done.run();
+            }
+        });
+    }
 
     /** 正常に動いていることを知らせる。途絶えるとHealthchecks.io側が保護者に通知する。 */
     void heartbeat(Runnable done) {

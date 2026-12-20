@@ -35,6 +35,7 @@ public class HeartbeatReceiver extends BroadcastReceiver {
             return;
         }
         schedule(c, INTERVAL_MS);
+        Recovery.restoreIfStopped(c);
         if (!c.getSystemService(UserManager.class).isUserUnlocked()) {
             // 通常の保存領域はまだ読めない。止められている場合は送らず、途絶えとして伝わるようにする
             if (serviceEnabled(c)) {
@@ -54,8 +55,8 @@ public class HeartbeatReceiver extends BroadcastReceiver {
                     c.getString(R.string.notify_not_running_title), c.getString(R.string.notify_not_running_body));
             if (!usage) n.sendThrottled("usage_off", Notifier.HIGH,
                     c.getString(R.string.notify_usage_off_title), c.getString(R.string.notify_usage_off_body));
-            // 送信は同じ直列スレッドで行われるため、最後に終了を積む
-            n.afterPending(r::finish);
+            // 通知が間引かれたときも、残っている分はここで送り直す
+            n.retry(r::finish);
         }
     }
 }
