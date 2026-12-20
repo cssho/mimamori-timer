@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">見守りタイマー</string>
+    <string name="service_desc">1日の利用時間を計り、上限を超えたアプリの上に制限画面を表示します。止める操作や使用時間は保護者に通知します。画面の内容は保存も送信もしません。</string>
+</resources>
