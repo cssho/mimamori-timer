@@ -1,56 +1,60 @@
-# 見守りタイマー
+# Mimamori Timer
 
-子どものAndroid端末で、1日の使用時間を制限する保護者向けアプリです。
-Googleファミリーリンクの補助として使います。端末の再起動後に制限が外れることがあるため、その間も制限を続けます。
+English | [日本語](README.ja.md)
 
-## できること
+A parental control app that limits daily screen time on a child's Android device.
+It is meant to be used alongside Google Family Link. Family Link's limits can be lifted for a while after the device restarts, and this app keeps the limit in place during that time.
 
-- 1日の合計使用時間が上限（初期値120分）を超えると、対象外のアプリの画面を覆って使えなくする
-- 再起動しても、その日の使用時間を引き継ぐ
-- ホーム、電話、時計、設定などは常に使える。対象外のアプリは追加できる
-- 設定の変更と時間の延長を、保護者PIN（6桁以上）で保護する
-- 上限後の再起動、許可の取り消し、本アプリの設定画面を開く操作などを、[ntfy](https://ntfy.sh/)で保護者に知らせる
-- 約15〜26分ごとに[Healthchecks.io](https://healthchecks.io/)へ信号を送り、途絶えたら保護者に知らせる
+The app's interface and notifications are in Japanese only. Its on-device name is 見守りタイマー.
 
-## ビルド
+## Features
 
-JDK 17以上とAndroid SDK（compileSdk 37）が必要です。対応端末はAndroid 11（API 30）以上です。
+- Covers non-exempt apps with a blocking screen once total daily use exceeds the limit (120 minutes by default)
+- Keeps the day's usage count across restarts
+- Always allows the home screen, phone, clock, settings and similar apps, and lets you add more exempt apps
+- Protects setting changes and time extensions with a parent PIN (6 digits or more)
+- Notifies the parent through [ntfy](https://ntfy.sh/) of events such as a restart after the limit, revoked permissions, or an attempt to open this app's settings pages
+- Sends a signal to [Healthchecks.io](https://healthchecks.io/) about every 15 to 26 minutes, so the parent is alerted if it stops
+
+## Build
+
+You need JDK 17 or later and the Android SDK (compileSdk 37). The app supports Android 11 (API 30) and later.
 
 ```
 ./gradlew assembleDebug lintDebug testDebugUnitTest
 ```
 
-APKは `app/build/outputs/apk/debug/app-debug.apk` にできます。
-更新版は、前回と同じ署名鍵でビルドしないと上書きインストールできません。鍵はこのリポジトリに含めず、別に保管してください。
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+An update installs over an existing copy only if it is signed with the same key. Keep the key somewhere safe, outside this repository.
 
-## 設定
+## Setup
 
-1. APKをインストールして開き、保護者PINを決める
-2. 「使用状況へのアクセス」と「ユーザー補助」を許可する
-3. 電池の最適化の対象から外す
-4. 「保護者への通知」に表示される宛先名を、保護者のスマホのntfyで購読する
-5. Healthchecks.ioでチェックを作り（Period 30分、Grace 1時間）、ping URLをアプリに登録する
-6. USBデバッグと開発者向けオプションをオフにする
+1. Install and open the APK, then set a parent PIN
+2. Allow usage access and enable the accessibility service
+3. Exclude the app from battery optimization
+4. On the parent's phone, subscribe in ntfy to the topic shown under 保護者への通知 (parent notifications)
+5. Create a check in Healthchecks.io (Period 30 minutes, Grace 1 hour) and enter its ping URL in the app
+6. Turn off USB debugging and developer options
 
-ntfyの宛先名を知っている人は通知を読めます。宛先名とping URLは公開しないでください。
+Anyone who knows the ntfy topic can read the notifications. Keep the topic and the ping URL private.
 
-## 外部に送る情報
+## Data sent off the device
 
-- ntfy: 出来事の種類、時刻、使用時間
-- Healthchecks.io: 動作中であることを示す信号のみ
+- ntfy: the type of event, the time, and the amount of usage
+- Healthchecks.io: only a signal that the app is running
 
-アプリ名の一覧、画面の内容、メッセージは送りません。
+The app does not send the list of apps, screen contents, or messages.
 
-## 制約
+## Limitations
 
-- 動作を確認した端末はAQUOS sense10（Android 16）の1台だけです
-- 信号の途絶えに気づくまで、1時間半ほどかかります
-- 再起動後、最初にロックを解除するまでは信号の送信だけを行います
-- 上限に達したときに続いている通話は、切れないことがあります
-- 端末の管理者権限は使わないため、すべての停止方法を防ぐものではありません
-- 使う前に、制限の内容と通知が届くことを本人に説明してください
-- 無保証です
+- Tested on one device only: AQUOS sense10 (Android 16)
+- It can take about an hour and a half to notice that the signal has stopped
+- After a restart, the app only sends the signal until the device is unlocked for the first time
+- A call already in progress when the limit is reached may not be cut off
+- The app does not use device administrator rights, so it cannot prevent every way of stopping it
+- Before using it, explain the limit and the notifications to the person whose device it is
+- Provided without warranty
 
-## ライセンス
+## License
 
 [MIT](LICENSE)
