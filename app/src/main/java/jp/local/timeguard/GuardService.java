@@ -1,7 +1,10 @@
 package jp.local.timeguard;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Handler;
@@ -17,6 +20,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.Set;
 
 /** 上限を超えたら対象アプリの上に制限画面を出す。ユーザー補助なので再起動後もOSが自動で開始する。 */
 public class GuardService extends AccessibilityService {
@@ -32,6 +37,18 @@ public class GuardService extends AccessibilityService {
     private TextView message;
     private String windowPkg;
     private LocalDate warnedDay;
+    private int flPoll;
+    private boolean shutdownRegistered;
+    private final BroadcastReceiver shutdown = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            Log.i(TAG, "shutdown");
+            if (config == null || !config.followFamilyLink()) return;
+            FamilyLinkFollow state = config.familyLinkState();
+            state.onShutdown(LocalDate.now().toString(), currentBoot(), System.currentTimeMillis());
+            config.saveFamilyLinkState(state);
+        }
+    };
+    private Set<String> flHeldApps = Collections.emptySet();
     private final Runnable protect = this::protectSelf;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -48,6 +65,8 @@ public class GuardService extends AccessibilityService {
         if (Recovery.onRunning(this)) notifier.sendThrottled("restored", Notifier.HIGH,
                 getString(R.string.notify_restored_title), getString(R.string.notify_restored_body));
         HeartbeatReceiver.schedule(this, 20_000);
+        if (!shutdownRegistered) registerReceiver(shutdown, new IntentFilter(Intent.ACTION_SHUTDOWN));
+        shutdownRegistered = true;
         detectReboot();
         handler.removeCallbacks(tick);
         handler.post(tick);
@@ -82,7 +101,8 @@ public class GuardService extends AccessibilityService {
     }
 
     private long limitMs() {
-        return (config.limitMinutes() + config.extraMinutes(LocalDate.now())) * 60_000L;
+        LocalDate today = LocalDate.now();
+        return (config.limitMinutes(today) + config.extraMinutes(today)) * 60_000L;
     }
 
     /** 日付が変わっていたら前日のまとめを送る。 */
@@ -92,6 +112,39 @@ public class GuardService extends AccessibilityService {
         if (!day.isEmpty()) notifier.send(Notifier.LOW, getString(R.string.notify_summary_title, day),
                 getString(R.string.notify_summary_body, config.logUsedMinutes(), config.logReboots()));
         config.startLog(today);
+    }
+
+    /**
+     * 再起動で外れたFamily Linkの制限を代わりに続ける対象のアプリ。続けていなければ空。
+     * アプリ一覧を調べるのは重いので、10秒に1回にする。
+     */
+    private Set<String> familyLinkHeldApps(LocalDate today) {
+        if (!config.followFamilyLink()) return Collections.emptySet();
+        if (flPoll++ % 5 != 0) return flHeldApps;
+        SuspendedApps apps = SuspendedApps.scan(this);
+        int boot = currentBoot();
+        FamilyLinkFollow state = config.familyLinkState();
+        FamilyLinkFollow.Result r = state.update(apps.familyLinkLocked(), today.toString(), boot,
+                System.currentTimeMillis());
+        config.saveFamilyLinkState(state);
+        if (r == FamilyLinkFollow.Result.ACTIVE) config.setFamilyLinkBlocked(apps.suspended);
+        if (r == FamilyLinkFollow.Result.HELD) {
+            if (flHeldApps.isEmpty()) {
+                Log.i(TAG, "family link limit held");
+                config.setFamilyLinkHeldDay(today.toString());
+                notifier.sendThrottled("fl_held", Notifier.HIGH, getString(R.string.notify_fl_held_title),
+                        getString(R.string.notify_fl_held_body));
+            }
+            flHeldApps = config.familyLinkBlocked();
+        } else {
+            if (!flHeldApps.isEmpty()) config.setFamilyLinkHeldDay("");
+            flHeldApps = Collections.emptySet();
+        }
+        return flHeldApps;
+    }
+
+    private int currentBoot() {
+        return Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT, 0);
     }
 
     private static boolean isSettings(String pkg) {
@@ -116,9 +169,13 @@ public class GuardService extends AccessibilityService {
             if (monitor.takeBurst()) notifier.sendThrottled("burst", Notifier.HIGH,
                     getString(R.string.notify_burst_title), getString(R.string.notify_burst_body));
             long left = limitMs() - used;
-            boolean restrictedApp = !monitor.isExempt(monitor.foreground());
+            String fg = monitor.foreground();
+            boolean restrictedApp = !monitor.isExempt(fg);
+            Set<String> held = familyLinkHeldApps(today);
             if (left <= 0 && restrictedApp) {
                 show(getString(R.string.block_over, used / 60_000));
+            } else if (fg != null && held.contains(fg)) {
+                show(getString(R.string.block_family_link));
             } else {
                 hide();
                 if (left > 0 && left <= WARN_MS && restrictedApp && !today.equals(warnedDay)) {
@@ -230,6 +287,8 @@ public class GuardService extends AccessibilityService {
     }
 
     @Override public void onDestroy() {
+        if (shutdownRegistered) unregisterReceiver(shutdown);
+        shutdownRegistered = false;
         handler.removeCallbacks(tick);
         handler.removeCallbacks(protect);
         hide();

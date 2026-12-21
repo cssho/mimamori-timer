@@ -37,8 +37,7 @@
     <string name="main_notifications">Parent notifications</string>
     <string name="main_change_pin">Change the parent PIN</string>
     <string name="main_unlock_settings">Allow changes to device settings for 5 minutes</string>
-    <string name="limit_title">Daily limit (minutes)</string>
-    <string name="limit_invalid">Enter a number from 0 to 1440</string>
+        <string name="limit_invalid">Enter a number from 0 to 1440</string>
     <string name="notify_dialog">ntfy topic:\n%1$s\n\nHealthchecks.io URL:</string>
     <string name="save_and_test">Save and test</string>
     <string name="url_invalid">The URL is not valid</string>
@@ -58,4 +57,12 @@
     <string name="notify_restored_title">The limit had been stopped and is running again</string>
     <string name="notify_restored_body">The accessibility service had been turned off, for example by safe mode or in settings, and was turned back on</string>
     <string name="main_no_recovery">⚠ Automatic recovery is not set up. See the README for the command to run from a PC</string>
+    <string name="block_family_link">Family Link\'s limit is in effect\n\nIt was lifted by a restart, so Mimamori Timer keeps it until midnight</string>
+    <string name="notify_fl_held_title">Family Link\'s limit was lifted by a restart</string>
+    <string name="notify_fl_held_body">Until midnight, Mimamori Timer keeps blocking the apps Family Link had blocked</string>
+    <string name="main_fl_held">⚠ Family Link\'s limit was lifted by a restart. Mimamori Timer keeps it until midnight</string>
+    <string name="main_follow_on">Follow Family Link: on</string>
+    <string name="main_follow_off">Follow Family Link: off</string>
+    <string name="limit_every_day">Every day: %1$d min</string>
+    <string name="limit_day_item">%1$s: %2$d min</string>
 </resources>

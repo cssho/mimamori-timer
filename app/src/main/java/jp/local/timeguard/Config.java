@@ -6,6 +6,7 @@ import android.util.Base64;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.HashSet;
@@ -22,12 +23,43 @@ final class Config {
 
     Config(Context c) { p = c.getSharedPreferences("config", Context.MODE_PRIVATE); }
 
-    int limitMinutes() { return p.getInt("limit", DEFAULT_LIMIT_MIN); }
-    void setLimitMinutes(int m) { p.edit().putInt("limit", m).apply(); }
+    /** 曜日ごとの上限。曜日の設定がなければ毎日の値を使う。 */
+    int limitMinutes(DayOfWeek d) { return p.getInt("limit_" + d, everyDayLimit()); }
+    int limitMinutes(LocalDate day) { return limitMinutes(day.getDayOfWeek()); }
+    int everyDayLimit() { return p.getInt("limit", DEFAULT_LIMIT_MIN); }
+    void setLimitMinutes(DayOfWeek d, int m) { p.edit().putInt("limit_" + d, m).apply(); }
+    void setEveryDayLimit(int m) {
+        SharedPreferences.Editor e = p.edit().putInt("limit", m);
+        for (DayOfWeek d : DayOfWeek.values()) e.remove("limit_" + d);
+        e.apply();
+    }
+
+    /** Family Linkに追従するか。追従中も上の上限は安全のために効く。 */
+    boolean followFamilyLink() { return p.getBoolean("follow_fl", false); }
+    void setFollowFamilyLink(boolean on) { p.edit().putBoolean("follow_fl", on).apply(); }
+    FamilyLinkFollow familyLinkState() {
+        return new FamilyLinkFollow(p.getString("fl_day", ""), p.getInt("fl_boot", -1),
+                p.getString("fl_rel_day", ""), p.getLong("fl_rel_at", 0));
+    }
+    /** 電源を切る直前にも呼ぶので、すぐに書き込む。 */
+    void saveFamilyLinkState(FamilyLinkFollow f) {
+        if (f.day.equals(p.getString("fl_day", "")) && f.boot == p.getInt("fl_boot", -1)
+                && f.releasedAt == p.getLong("fl_rel_at", 0)) return;
+        p.edit().putString("fl_day", f.day).putInt("fl_boot", f.boot)
+                .putString("fl_rel_day", f.releasedDay).putLong("fl_rel_at", f.releasedAt).commit();
+    }
+    /** 最後にFamily Linkが止めていたアプリ。回避された後は、これだけを止める。 */
+    Set<String> familyLinkBlocked() { return new HashSet<>(p.getStringSet("fl_blocked", Collections.emptySet())); }
+    void setFamilyLinkBlocked(Set<String> pkgs) {
+        if (!pkgs.equals(familyLinkBlocked())) p.edit().putStringSet("fl_blocked", new HashSet<>(pkgs)).apply();
+    }
+    String familyLinkHeldDay() { return p.getString("fl_held", ""); }
+    void setFamilyLinkHeldDay(String day) { p.edit().putString("fl_held", day).apply(); }
 
     int extraMinutes(LocalDate day) { return p.getInt("extra_" + day, 0); }
+    /** 保護者の延長は、Family Linkの代わりに続けている制限も解除する。 */
     void addExtraMinutes(LocalDate day, int m) {
-        p.edit().putInt("extra_" + day, extraMinutes(day) + m).apply();
+        p.edit().putInt("extra_" + day, extraMinutes(day) + m).putString("fl_day", "").putString("fl_held", "").apply();
     }
 
     /** 記録が失われても減らないよう、その日の最大値を残す。 */

@@ -37,8 +37,7 @@
     <string name="main_notifications">保護者への通知</string>
     <string name="main_change_pin">保護者PINを変更</string>
     <string name="main_unlock_settings">端末の設定を5分間変更できるようにする</string>
-    <string name="limit_title">1日の上限（分）</string>
-    <string name="limit_invalid">0〜1440の数字を入力してください</string>
+        <string name="limit_invalid">0〜1440の数字を入力してください</string>
     <string name="notify_dialog">ntfyの宛先名：\n%1$s\n\nHealthchecks.ioのURL：</string>
     <string name="save_and_test">保存して試す</string>
     <string name="url_invalid">URLが正しくありません</string>
@@ -58,4 +57,12 @@
     <string name="notify_restored_title">止められていた制限を再開しました</string>
     <string name="notify_restored_body">セーフモードや設定の操作でユーザー補助がオフになっていたため、自動で戻しました</string>
     <string name="main_no_recovery">⚠ 自動復旧は未設定です。PCで実行するコマンドはREADMEにあります</string>
+    <string name="block_family_link">Family Linkの制限中です\n\n再起動で外れたため、0時まで見守りタイマーが続けています</string>
+    <string name="notify_fl_held_title">再起動でFamily Linkの制限が外れました</string>
+    <string name="notify_fl_held_body">Family Linkが止めていたアプリを、0時まで見守りタイマーが止めています</string>
+    <string name="main_fl_held">⚠ 再起動でFamily Linkの制限が外れたため、0時まで見守りタイマーが続けています</string>
+    <string name="main_follow_on">Family Linkに追従：オン</string>
+    <string name="main_follow_off">Family Linkに追従：オフ</string>
+    <string name="limit_every_day">毎日：%1$d分</string>
+    <string name="limit_day_item">%1$s：%2$d分</string>
 </resources>

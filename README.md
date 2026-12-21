@@ -9,7 +9,8 @@ The app's interface and notifications are available in English and Japanese, fol
 
 ## Features
 
-- Covers non-exempt apps with a blocking screen once total daily use exceeds the limit (120 minutes by default)
+- Covers non-exempt apps with a blocking screen once total daily use exceeds the limit (120 minutes by default). The limit can be set for every day or per day of the week
+- Optionally follows Family Link (off by default): if Family Link's limit is lifted by a restart, it keeps blocking the apps Family Link had blocked until midnight
 - Keeps the day's usage count across restarts
 - Always allows the home screen, phone, clock, settings and similar apps, and lets you add more exempt apps
 - Protects setting changes and time extensions with a parent PIN (6 digits or more)
@@ -61,6 +62,8 @@ The app does not send the list of apps, screen contents, or messages.
 - Provided without warranty
 - The app does not run in safe mode, so preinstalled apps such as Chrome may be usable there. It recovers after a normal restart
 - With automatic recovery on, the accessibility service comes back even if a parent turns it off. To stop the app, unlock settings with the parent PIN and uninstall it
+- Following Family Link works by watching which apps Family Link suspends. It treats the limit as active when at least half of the apps are suspended, and it has been checked only on an emulator with simulated suspensions
+- When the limit is lifted right after a restart, or within 2 minutes before shutting down, it is treated as a bypass. If a parent grants more time in Family Link at such a moment, add time in Mimamori Timer as well
 
 ## License
 

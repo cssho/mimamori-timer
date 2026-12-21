@@ -14,7 +14,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.format.TextStyle;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -52,12 +55,14 @@ public class MainActivity extends Activity {
         String enabled = Settings.Secure.getString(getContentResolver(),
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         boolean running = enabled != null && enabled.contains(getPackageName() + "/");
-        int limit = config.limitMinutes() + config.extraMinutes(LocalDate.now());
+        int limit = config.limitMinutes(LocalDate.now()) + config.extraMinutes(LocalDate.now());
         if (access) {
             long used = monitor.refresh() / 60_000;
             text(getString(R.string.main_left, Math.max(0, limit - used)), 28);
             text(getString(R.string.main_used, used, limit), 16);
         }
+        if (config.followFamilyLink() && config.familyLinkHeldDay().equals(LocalDate.now().toString()))
+            text(getString(R.string.main_fl_held), 16);
         if (!access) text(getString(R.string.main_no_access), 16);
         if (!running) text(getString(R.string.main_not_running), 16);
         if (!Recovery.available(this)) text(getString(R.string.main_no_recovery), 14);
@@ -67,15 +72,9 @@ public class MainActivity extends Activity {
         }
         button(getString(R.string.main_extend, 15), () -> withPin(() -> config.addExtraMinutes(LocalDate.now(), 15)));
         button(getString(R.string.main_extend, 30), () -> withPin(() -> config.addExtraMinutes(LocalDate.now(), 30)));
-        button(getString(R.string.main_change_limit), () -> withPin(() -> askNumber(getString(R.string.limit_title), false, v -> {
-            try {
-                int m = Integer.parseInt(v);
-                if (m < 0 || m > 1440) throw new NumberFormatException();
-                config.setLimitMinutes(m);
-            } catch (NumberFormatException e) {
-                toast(getString(R.string.limit_invalid));
-            }
-        })));
+        button(getString(R.string.main_change_limit), () -> withPin(this::chooseLimit));
+        button(getString(config.followFamilyLink() ? R.string.main_follow_on : R.string.main_follow_off),
+                () -> withPin(() -> config.setFollowFamilyLink(!config.followFamilyLink())));
         button(getString(R.string.main_choose_exempt), () -> withPin(this::chooseAllowed));
         button(getString(R.string.main_notifications), () -> withPin(this::showNotify));
         button(getString(R.string.main_change_pin), () -> withPin(this::choosePin));
@@ -123,6 +122,29 @@ public class MainActivity extends Activity {
             if (config.lockedOutMs() > 0) new Notifier(this).send(Notifier.MID,
                     getString(R.string.notify_pin_title), getString(R.string.notify_pin_body));
         });
+    }
+
+    /** 毎日まとめて、または曜日ごとに上限を決める。 */
+    private void chooseLimit() {
+        Locale locale = getResources().getConfiguration().getLocales().get(0);
+        DayOfWeek[] days = DayOfWeek.values();
+        String[] items = new String[days.length + 1];
+        items[0] = getString(R.string.limit_every_day, config.everyDayLimit());
+        for (int i = 0; i < days.length; i++)
+            items[i + 1] = getString(R.string.limit_day_item, days[i].getDisplayName(TextStyle.FULL, locale),
+                    config.limitMinutes(days[i]));
+        new AlertDialog.Builder(this).setTitle(getString(R.string.main_change_limit))
+                .setItems(items, (d, which) -> askNumber(items[which].replaceAll("[:：].*", ""), false, v -> {
+                    try {
+                        int m = Integer.parseInt(v);
+                        if (m < 0 || m > 1440) throw new NumberFormatException();
+                        if (which == 0) config.setEveryDayLimit(m);
+                        else config.setLimitMinutes(days[which - 1], m);
+                    } catch (NumberFormatException e) {
+                        toast(getString(R.string.limit_invalid));
+                    }
+                }))
+                .setNegativeButton(getString(R.string.cancel), null).show();
     }
 
     private void chooseAllowed() {
