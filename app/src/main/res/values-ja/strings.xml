@@ -65,4 +65,8 @@
     <string name="main_follow_off">Family Linkに追従：オフ</string>
     <string name="limit_every_day">毎日：%1$d分</string>
     <string name="limit_day_item">%1$s：%2$d分</string>
+    <string name="limit_follow_cap">追従中の安全上限：%1$d分</string>
+    <string name="main_fl_following">Family Linkの時間に従っています</string>
+    <string name="main_fl_active">Family Linkの制限中です</string>
+    <string name="main_used_cap">使った時間 %1$d分 ／ 安全上限 %2$d分</string>
 </resources>

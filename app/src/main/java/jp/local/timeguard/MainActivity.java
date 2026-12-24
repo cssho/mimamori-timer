@@ -55,14 +55,23 @@ public class MainActivity extends Activity {
         String enabled = Settings.Secure.getString(getContentResolver(),
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         boolean running = enabled != null && enabled.contains(getPackageName() + "/");
-        int limit = config.limitMinutes(LocalDate.now()) + config.extraMinutes(LocalDate.now());
+        LocalDate today = LocalDate.now();
+        boolean follow = config.followFamilyLink();
+        boolean held = follow && config.familyLinkHeldDay().equals(today.toString());
+        int limit = config.effectiveLimitMinutes(today) + config.extraMinutes(today);
         if (access) {
             long used = monitor.refresh() / 60_000;
-            text(getString(R.string.main_left, Math.max(0, limit - used)), 28);
-            text(getString(R.string.main_used, used, limit), 16);
+            if (follow && used < limit) {
+                // Family Linkの残り時間は読めないので、今止められているかだけを出す
+                boolean locked = held || SuspendedApps.scan(this).familyLinkLocked();
+                text(getString(locked ? R.string.main_fl_active : R.string.main_fl_following), 28);
+                text(getString(R.string.main_used_cap, used, limit), 16);
+            } else {
+                text(getString(R.string.main_left, Math.max(0, limit - used)), 28);
+                text(getString(R.string.main_used, used, limit), 16);
+            }
         }
-        if (config.followFamilyLink() && config.familyLinkHeldDay().equals(LocalDate.now().toString()))
-            text(getString(R.string.main_fl_held), 16);
+        if (held) text(getString(R.string.main_fl_held), 16);
         if (!access) text(getString(R.string.main_no_access), 16);
         if (!running) text(getString(R.string.main_not_running), 16);
         if (!Recovery.available(this)) text(getString(R.string.main_no_recovery), 14);
@@ -126,6 +135,19 @@ public class MainActivity extends Activity {
 
     /** 毎日まとめて、または曜日ごとに上限を決める。 */
     private void chooseLimit() {
+        if (config.followFamilyLink()) {
+            String title = getString(R.string.limit_follow_cap, config.followCapMinutes());
+            askNumber(title.replaceAll("[:：].*", ""), false, v -> {
+                try {
+                    int m = Integer.parseInt(v);
+                    if (m < 0 || m > 1440) throw new NumberFormatException();
+                    config.setFollowCapMinutes(m);
+                } catch (NumberFormatException e) {
+                    toast(getString(R.string.limit_invalid));
+                }
+            });
+            return;
+        }
         Locale locale = getResources().getConfiguration().getLocales().get(0);
         DayOfWeek[] days = DayOfWeek.values();
         String[] items = new String[days.length + 1];

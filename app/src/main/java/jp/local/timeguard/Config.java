@@ -17,6 +17,7 @@ import javax.crypto.spec.PBEKeySpec;
 /** 設定の保存と保護者PINの照合。 */
 final class Config {
     static final int DEFAULT_LIMIT_MIN = 120;
+    static final int DEFAULT_FOLLOW_CAP_MIN = 180;
     private static final int MAX_FAILS = 5;
     private static final long LOCKOUT_MS = 5 * 60_000L;
     private final SharedPreferences p;
@@ -34,9 +35,15 @@ final class Config {
         e.apply();
     }
 
-    /** Family Linkに追従するか。追従中も上の上限は安全のために効く。 */
+    /** Family Linkに追従するか。追従中は曜日の上限の代わりに、長めの安全上限だけが効く。 */
     boolean followFamilyLink() { return p.getBoolean("follow_fl", false); }
     void setFollowFamilyLink(boolean on) { p.edit().putBoolean("follow_fl", on).apply(); }
+    int followCapMinutes() { return p.getInt("follow_cap", DEFAULT_FOLLOW_CAP_MIN); }
+    void setFollowCapMinutes(int m) { p.edit().putInt("follow_cap", m).apply(); }
+    /** 今日効いている見守りタイマー自身の上限（延長分を除く）。 */
+    int effectiveLimitMinutes(LocalDate day) {
+        return followFamilyLink() ? followCapMinutes() : limitMinutes(day);
+    }
     FamilyLinkFollow familyLinkState() {
         return new FamilyLinkFollow(p.getString("fl_day", ""), p.getInt("fl_boot", -1),
                 p.getString("fl_rel_day", ""), p.getLong("fl_rel_at", 0));

@@ -102,7 +102,7 @@ public class GuardService extends AccessibilityService {
 
     private long limitMs() {
         LocalDate today = LocalDate.now();
-        return (config.limitMinutes(today) + config.extraMinutes(today)) * 60_000L;
+        return (config.effectiveLimitMinutes(today) + config.extraMinutes(today)) * 60_000L;
     }
 
     /** 日付が変わっていたら前日のまとめを送る。 */

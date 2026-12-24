@@ -65,4 +65,8 @@
     <string name="main_follow_off">Follow Family Link: off</string>
     <string name="limit_every_day">Every day: %1$d min</string>
     <string name="limit_day_item">%1$s: %2$d min</string>
+    <string name="limit_follow_cap">Safety cap while following Family Link: %1$d min</string>
+    <string name="main_fl_following">Following Family Link\'s time</string>
+    <string name="main_fl_active">Family Link limit is on</string>
+    <string name="main_used_cap">Used %1$d min / safety cap %2$d min</string>
 </resources>

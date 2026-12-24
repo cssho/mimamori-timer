@@ -10,7 +10,7 @@ The app's interface and notifications are available in English and Japanese, fol
 ## Features
 
 - Covers non-exempt apps with a blocking screen once total daily use exceeds the limit (120 minutes by default). The limit can be set for every day or per day of the week
-- Optionally follows Family Link (off by default): if Family Link's limit is lifted by a restart, it keeps blocking the apps Family Link had blocked until midnight
+- Optionally follows Family Link (off by default): if Family Link's limit is lifted by a restart, it keeps blocking the apps Family Link had blocked until midnight. While following, the weekday limits are not used; only a longer safety cap (180 min by default) applies, and the main screen shows whether Family Link's limit is on instead of the time left
 - Keeps the day's usage count across restarts
 - Always allows the home screen, phone, clock, settings and similar apps, and lets you add more exempt apps
 - Protects setting changes and time extensions with a parent PIN (6 digits or more)
