@@ -7,6 +7,8 @@ It is meant to be used alongside Google Family Link. Family Link's limits can be
 
 The app's interface and notifications are available in English and Japanese, following the language of the child's device. In Japanese the app is named 見守りタイマー.
 
+This is an unofficial app. It is not affiliated with or endorsed by Google. Google, Android and Family Link are trademarks of Google LLC.
+
 ## Features
 
 - Covers non-exempt apps with a blocking screen once total daily use exceeds the limit (120 minutes by default). The limit can be set for every day or per day of the week
