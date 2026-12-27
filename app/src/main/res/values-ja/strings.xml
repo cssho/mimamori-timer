@@ -69,4 +69,10 @@
     <string name="main_fl_following">Family Linkの時間に従っています</string>
     <string name="main_fl_active">Family Linkの制限中です</string>
     <string name="main_used_cap">使った時間 %1$d分 ／ 安全上限 %2$d分</string>
+    <string name="notify_limit_near_title">まもなく今日の上限です</string>
+    <string name="notify_limit_over_title">今日の上限に達しました</string>
+    <string name="notify_limit_body">使った時間は%1$d分、上限は%2$d分です。延ばすときは下のボタンを押してください</string>
+    <string name="notify_extend_button">+%1$d分</string>
+    <string name="notify_extended_title">今日の上限を延ばしました</string>
+    <string name="notify_extended_body">%1$d分延長しました。今日の上限は%2$d分です</string>
 </resources>

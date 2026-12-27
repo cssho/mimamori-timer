@@ -28,6 +28,7 @@ public class GuardService extends AccessibilityService {
     private static final String TAG = "TimeGuard";
     private static final long TICK_MS = 2_000;
     private static final long WARN_MS = 5 * 60_000L;
+    private static final long NEAR_MS = 10 * 60_000L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Config config;
@@ -105,6 +106,17 @@ public class GuardService extends AccessibilityService {
         return (config.effectiveLimitMinutes(today) + config.extraMinutes(today)) * 60_000L;
     }
 
+    /** 上限が近いときと達したときに、延長ボタン付きで保護者に知らせる。同じ上限では1回ずつ。 */
+    private void notifyLimit(LocalDate today, boolean over, long used) {
+        long limit = limitMs() / 60_000;
+        String key = today + "/" + limit + (over ? "/over" : "/near");
+        if (key.equals(config.limitNotice())) return;
+        config.setLimitNotice(key);
+        notifier.sendWithExtend(Notifier.MID,
+                getString(over ? R.string.notify_limit_over_title : R.string.notify_limit_near_title),
+                getString(R.string.notify_limit_body, used / 60_000, limit), today);
+    }
+
     /** 日付が変わっていたら前日のまとめを送る。 */
     private void rollDay(LocalDate today) {
         String day = config.logDay();
@@ -172,6 +184,10 @@ public class GuardService extends AccessibilityService {
             String fg = monitor.foreground();
             boolean restrictedApp = !monitor.isExempt(fg);
             Set<String> held = familyLinkHeldApps(today);
+            if (restrictedApp && left <= NEAR_MS) {
+                notifyLimit(today, left <= 0, used);
+                notifier.pollExtensions();
+            }
             if (left <= 0 && restrictedApp) {
                 show(getString(R.string.block_over, used / 60_000));
             } else if (fg != null && held.contains(fg)) {

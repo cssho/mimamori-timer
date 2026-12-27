@@ -66,8 +66,25 @@ final class Config {
     int extraMinutes(LocalDate day) { return p.getInt("extra_" + day, 0); }
     /** 保護者の延長は、Family Linkの代わりに続けている制限も解除する。 */
     void addExtraMinutes(LocalDate day, int m) {
-        p.edit().putInt("extra_" + day, extraMinutes(day) + m).putString("fl_day", "").putString("fl_held", "").apply();
+        synchronized (Config.class) {
+            p.edit().putInt("extra_" + day, extraMinutes(day) + m).putString("fl_day", "").putString("fl_held", "").apply();
+        }
     }
+
+    /** 遠隔の延長を二重に数えないよう、今日受け付けた指示を覚えておく。初めての指示ならtrue。 */
+    boolean claimRemote(LocalDate day, String id) {
+        synchronized (Config.class) {
+            Set<String> ids = day.toString().equals(p.getString("remote_day", ""))
+                    ? new HashSet<>(p.getStringSet("remote_ids", Collections.emptySet())) : new HashSet<>();
+            if (id.isEmpty() || !ids.add(id)) return false;
+            p.edit().putString("remote_day", day.toString()).putStringSet("remote_ids", ids).commit();
+            return true;
+        }
+    }
+
+    /** 上限の通知を最後に送ったときの日付と上限。同じ上限で繰り返し送らないために使う。 */
+    String limitNotice() { return p.getString("limit_notice", ""); }
+    void setLimitNotice(String key) { p.edit().putString("limit_notice", key).apply(); }
 
     /** 記録が失われても減らないよう、その日の最大値を残す。 */
     long savedUsedMs(LocalDate day) {

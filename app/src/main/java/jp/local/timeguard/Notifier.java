@@ -2,14 +2,19 @@ package jp.local.timeguard;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 import android.util.Log;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,6 +32,9 @@ final class Notifier {
     private static final String PING_PREFIX = "https://hc-ping.com/";
     private static final long REPEAT_MS = 30 * 60_000L;
     private static final int MAX_QUEUE = 50;
+    private static final long POLL_MS = 30_000;
+    private static final int MAX_REPLY = 64 * 1024;
+    private static long lastPoll;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private final Context context;
     private final SharedPreferences p;
@@ -46,15 +54,20 @@ final class Notifier {
     }
 
     /** 宛先名を知る人は通知を読めるため、推測できない名前にする。 */
-    synchronized String topic() {
-        String t = p.getString("topic", null);
+    String topic() { return randomName("topic", "mimamori-", 18); }
+
+    /** 延長の指示を受け取る宛先。通知のボタンに入れて保護者のスマホへ渡す。 */
+    String commandTopic() { return randomName("cmd_topic", "mimamori-cmd-", 24); }
+
+    private synchronized String randomName(String key, String prefix, int length) {
+        String t = p.getString(key, null);
         if (t == null) {
             String abc = "abcdefghjkmnpqrstuvwxyz23456789";
             SecureRandom r = new SecureRandom();
-            StringBuilder b = new StringBuilder("mimamori-");
-            for (int i = 0; i < 18; i++) b.append(abc.charAt(r.nextInt(abc.length())));
+            StringBuilder b = new StringBuilder(prefix);
+            for (int i = 0; i < length; i++) b.append(abc.charAt(r.nextInt(abc.length())));
             t = b.toString();
-            p.edit().putString("topic", t).commit();
+            p.edit().putString(key, t).commit();
         }
         return t;
     }
@@ -76,21 +89,93 @@ final class Notifier {
         send(priority, title, body);
     }
 
-    void send(int priority, String title, String body) {
-        String at = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-        String message = context.getString(R.string.notify_format, body, at);
+    void send(int priority, String title, String body) { send(priority, title, body, null); }
+
+    /**
+     * 延長ボタン付きの通知。押すと保護者のスマホが延長の指示を送るので、子どもの端末に触らずに延ばせる。
+     * 指示の宛先は通知とは別にして、押すたびに保護者へ通知が届かないようにする。
+     */
+    void sendWithExtend(int priority, String title, String body, LocalDate day) {
+        JSONArray actions = new JSONArray();
+        try {
+            for (int m : RemoteExtend.MINUTES)
+                actions.put(new JSONObject().put("action", "http")
+                        .put("label", context.getString(R.string.notify_extend_button, m))
+                        .put("url", "https://ntfy.sh/" + commandTopic())
+                        .put("body", RemoteExtend.body(day.toString(), m)).put("clear", true));
+        } catch (JSONException e) {
+            Log.e(TAG, "actions failed", e);
+        }
+        send(priority, title, body, actions);
+    }
+
+    private void send(int priority, String title, String body, JSONArray actions) {
+        String message = format(body);
         IO.execute(() -> {
-            try {
-                JSONArray q = queue();
-                while (q.length() >= MAX_QUEUE) q.remove(0);
-                q.put(new JSONObject().put("topic", topic()).put("title", title)
-                        .put("message", message).put("priority", priority));
-                save(q);
-            } catch (JSONException e) {
-                Log.e(TAG, "enqueue failed", e);
-            }
+            enqueue(priority, title, message, actions);
             drain();
         });
+    }
+
+    private String format(String body) {
+        String at = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+        return context.getString(R.string.notify_format, body, at);
+    }
+
+    private void enqueue(int priority, String title, String message, JSONArray actions) {
+        try {
+            JSONArray q = queue();
+            while (q.length() >= MAX_QUEUE) q.remove(0);
+            JSONObject o = new JSONObject().put("topic", topic()).put("title", title)
+                    .put("message", message).put("priority", priority);
+            if (actions != null) o.put("actions", actions);
+            q.put(o);
+            save(q);
+        } catch (JSONException e) {
+            Log.e(TAG, "enqueue failed", e);
+        }
+    }
+
+    /** 延長の指示が届いていないか確かめる。30秒に1回まで。 */
+    void pollExtensions() {
+        long now = SystemClock.elapsedRealtime();
+        synchronized (Notifier.class) {
+            if (lastPoll != 0 && now - lastPoll < POLL_MS) return;
+            lastPoll = now;
+        }
+        IO.execute(() -> {
+            applyExtensions();
+            drain();
+        });
+    }
+
+    /** 今日届いた指示のうち、まだ受け付けていないものを延長に足し、保護者に結果を知らせる。 */
+    private void applyExtensions() {
+        LocalDate today = LocalDate.now();
+        Config config = new Config(context);
+        long since = today.atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
+        int added = 0;
+        try {
+            String lines = get("https://ntfy.sh/" + commandTopic() + "/json?poll=1&since=" + since);
+            for (String line : lines.split("\n")) {
+                if (line.trim().isEmpty()) continue;
+                JSONObject o = new JSONObject(line);
+                if (!"message".equals(o.optString("event"))) continue;
+                int minutes = RemoteExtend.parse(o.optString("message"), today.toString());
+                if (minutes == 0 || !config.claimRemote(today, o.optString("id"))) continue;
+                config.addExtraMinutes(today, minutes);
+                added += minutes;
+            }
+        } catch (IOException e) {
+            Log.w(TAG, "extend poll failed: " + e.getClass().getSimpleName());
+        } catch (JSONException e) {
+            Log.w(TAG, "extend poll unreadable");
+        }
+        if (added == 0) return;
+        Log.i(TAG, "extended remotely: " + added);
+        int limit = config.effectiveLimitMinutes(today) + config.extraMinutes(today);
+        enqueue(MID, context.getString(R.string.notify_extended_title),
+                format(context.getString(R.string.notify_extended_body, added, limit)), null);
     }
 
     /** 残っている通知を送り直す。 */
@@ -108,6 +193,7 @@ final class Notifier {
     void heartbeat(Runnable done) {
         IO.execute(() -> {
             try {
+                applyExtensions();
                 drain();
                 ping(pingUrl(), "heartbeat");
             } finally {
@@ -156,6 +242,23 @@ final class Notifier {
 
     private JSONArray queue() throws JSONException { return new JSONArray(p.getString("queue", "[]")); }
     private void save(JSONArray q) { p.edit().putString("queue", q.toString()).commit(); }
+
+    private static String get(String url) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(8_000);
+            c.setReadTimeout(8_000);
+            if (c.getResponseCode() != 200) throw new IOException("status " + c.getResponseCode());
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[4096];
+                for (int n; out.size() < MAX_REPLY && (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        } finally {
+            c.disconnect();
+        }
+    }
 
     private static int post(String url, String body) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
