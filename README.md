@@ -15,7 +15,8 @@ This is an unofficial app. It is not affiliated with or endorsed by Google. Goog
 - Optionally follows Family Link (off by default): if Family Link's limit is lifted by a restart, it keeps blocking the apps Family Link had blocked until midnight. While following, the weekday limits are not used; only a longer safety cap (180 min by default) applies, and the main screen shows whether Family Link's limit is on instead of the time left
 - Keeps the day's usage count across restarts
 - Always allows the home screen, phone, clock, settings and similar apps, and lets you add more exempt apps
-- Protects setting changes and time extensions with a parent PIN (6 digits or more)
+- Sends a notification with extend buttons (30, 60 and 120 minutes) to the parent's phone when the limit is near (10 minutes left) and when it is reached. Tapping a button extends today's limit without touching the child's device
+- Protects setting changes and on-device time extensions with a parent PIN (6 digits or more)
 - Notifies the parent through [ntfy](https://ntfy.sh/) of events such as a restart after the limit, revoked permissions, or an attempt to open this app's settings pages
 - Sends a signal to [Healthchecks.io](https://healthchecks.io/) about every 15 to 26 minutes, so the parent is alerted if it stops
 - Turns its accessibility service back on if it gets switched off, for example after safe mode (needs a one-time setup from a PC)
@@ -44,12 +45,14 @@ An update installs over an existing copy only if it is signed with the same key.
    ```
 7. Turn off USB debugging and developer options
 
-Anyone who knows the ntfy topic can read the notifications. Keep the topic and the ping URL private.
+Anyone who knows the ntfy topic can read the notifications and tap the extend buttons. Keep the topic and the ping URL private.
 
 ## Data sent off the device
 
 - ntfy: the type of event, the time, and the amount of usage
 - Healthchecks.io: only a signal that the app is running
+
+From ntfy, the app receives the instructions sent by the extend buttons (a date and a number of minutes).
 
 The app does not send the list of apps, screen contents, or messages.
 
@@ -66,6 +69,8 @@ The app does not send the list of apps, screen contents, or messages.
 - With automatic recovery on, the accessibility service comes back even if a parent turns it off. To stop the app, unlock settings with the parent PIN and uninstall it
 - Following Family Link works by watching which apps Family Link suspends. It treats the limit as active when at least half of the apps are suspended, and it has been checked only on an emulator with simulated suspensions
 - When the limit is lifted right after a restart, or within 2 minutes before shutting down, it is treated as a bypass. If a parent grants more time in Family Link at such a moment, add time in Mimamori Timer as well
+- The app cannot read the limit set in Family Link. On a day when you raise Family Link's limit above the safety cap while following, also extend Mimamori Timer with the buttons in the notification
+- The extend buttons need the child's device to be online. They take effect in about 30 seconds while a limited app is in use, and otherwise at the next signal (about every 15 to 26 minutes)
 
 ## License
 

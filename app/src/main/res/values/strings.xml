@@ -69,4 +69,10 @@
     <string name="main_fl_following">Following Family Link\'s time</string>
     <string name="main_fl_active">Family Link limit is on</string>
     <string name="main_used_cap">Used %1$d min / safety cap %2$d min</string>
+    <string name="notify_limit_near_title">Today\'s limit is almost reached</string>
+    <string name="notify_limit_over_title">Today\'s limit has been reached</string>
+    <string name="notify_limit_body">Used %1$d min of %2$d min. To allow more time, tap a button below</string>
+    <string name="notify_extend_button">+%1$d min</string>
+    <string name="notify_extended_title">Today\'s limit was extended</string>
+    <string name="notify_extended_body">Added %1$d min. Today\'s limit is now %2$d min</string>
 </resources>
