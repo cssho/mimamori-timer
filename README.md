@@ -17,6 +17,7 @@ This is an unofficial app. It is not affiliated with or endorsed by Google. Goog
 - Always allows the home screen, phone, clock, settings and similar apps, and lets you add more exempt apps
 - Sends a notification with extend buttons (30, 60 and 120 minutes) to the parent's phone when the limit is near (10 minutes left) and when it is reached. Tapping a button extends today's limit without touching the child's device
 - Protects setting changes and on-device time extensions with a parent PIN (6 digits or more)
+- Covers each Settings screen as soon as it opens and only lets it be used after checking that this app's name is not on it. Screens that show the name, such as App info, are closed, so Force stop cannot be tapped even by trying again and again
 - Notifies the parent through [ntfy](https://ntfy.sh/) of events such as a restart after the limit, revoked permissions, or an attempt to open this app's settings pages
 - Sends a signal to [Healthchecks.io](https://healthchecks.io/) about every 15 to 26 minutes, so the parent is alerted if it stops
 - Turns its accessibility service back on if it gets switched off, for example after safe mode (needs a one-time setup from a PC)

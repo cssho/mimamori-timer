@@ -9,12 +9,14 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -29,6 +31,7 @@ public class GuardService extends AccessibilityService {
     private static final long TICK_MS = 2_000;
     private static final long WARN_MS = 5 * 60_000L;
     private static final long NEAR_MS = 10 * 60_000L;
+    private static final long GUARD_MS = 150;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Config config;
@@ -50,9 +53,13 @@ public class GuardService extends AccessibilityService {
         }
     };
     private Set<String> flHeldApps = Collections.emptySet();
-    private final Runnable protect = this::protectSelf;
+    private final SettingsShield shield = new SettingsShield();
+    private LinearLayout cover;
+    private boolean closing;
+    private final Runnable guardAgain = () -> guard(false);
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            guard(false);
             check();
             handler.postDelayed(this, TICK_MS);
         }
@@ -77,16 +84,11 @@ public class GuardService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         if (config == null || event.getPackageName() == null) return;
         String pkg = event.getPackageName().toString();
-        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            windowPkg = pkg;
-            check();
-        }
-        if (isSettings(pkg)) {
-            // 画面の中身は開いた後に描画されるので、少し遅らせても確かめる
-            protectSelf();
-            handler.removeCallbacks(protect);
-            handler.postDelayed(protect, 400);
-        }
+        boolean opened = event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+        if (opened) windowPkg = pkg;
+        // 設定の画面は、読む前にまず覆う。ほかのアプリの画面が開いたときも、裏に見えていないか確かめる
+        if (opened || isSettings(pkg)) guard(opened && isSettings(pkg));
+        if (opened) check();
     }
 
     private void detectReboot() {
@@ -165,7 +167,6 @@ public class GuardService extends AccessibilityService {
 
     private void check() {
         try {
-            if (windowPkg != null && isSettings(windowPkg)) protectSelf();
             if (!monitor.hasAccess()) {
                 // 使用履歴を読めないと時間を計れないため、許可されるまで対象アプリを止める
                 notifier.sendThrottled("usage_off", Notifier.HIGH,
@@ -214,24 +215,88 @@ public class GuardService extends AccessibilityService {
 
     /**
      * 設定アプリでこのアプリの名前が出る画面は、止める操作につながるため閉じる。
+     * 閉じるまでの間に強制停止を押されないよう、設定の画面は先に覆い、名前がないと確かめてから外す。
      * 画面の文言は機種ごとに違うので、名前（全言語分）だけで判定する。保護者の認証後5分間は通す。
      */
-    private void protectSelf() {
-        if (!config.hasPin() || config.parentUnlocked()) return;
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null || root.getPackageName() == null
-                || !isSettings(root.getPackageName().toString())) return;
-        StringBuilder screen = new StringBuilder();
-        collectText(root, screen, 0);
-        boolean mine = false;
-        for (String name : getResources().getStringArray(R.array.app_names)) mine |= screen.indexOf(name) >= 0;
-        if (!mine) return;
+    private void guard(boolean opened) {
+        handler.removeCallbacks(guardAgain);
+        if (config == null) return;
+        try {
+            String text = config.hasPin() && !config.parentUnlocked() ? settingsText() : null;
+            boolean mine = false;
+            if (text != null)
+                for (String name : getResources().getStringArray(R.array.app_names)) mine |= text.contains(name);
+            boolean close = shield.update(text, mine, opened, SystemClock.uptimeMillis());
+            if (shield.covered) cover();
+            else uncover();
+            if (close) closeSettings();
+            else closing = false;
+            if (shield.covered) handler.postDelayed(guardAgain, GUARD_MS);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "guard failed", e);
+        }
+    }
+
+    /**
+     * 見えている設定画面の文字。設定画面がなければnull、まだ読めなければ空。
+     * 分割画面や確認ダイアログの裏も見るため、操作中の画面だけでなく全部の画面を読む。
+     */
+    private String settingsText() {
+        StringBuilder out = null;
+        boolean unreadable = false;
+        for (AccessibilityWindowInfo w : getWindows()) {
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root == null) {
+                unreadable = true;
+                continue;
+            }
+            if (root.getPackageName() == null || !isSettings(root.getPackageName().toString())) continue;
+            if (out == null) out = new StringBuilder();
+            collectText(root, out, 0);
+        }
+        if (out != null) return out.toString();
+        return unreadable && windowPkg != null && isSettings(windowPkg) ? "" : null;
+    }
+
+    private void closeSettings() {
         performGlobalAction(GLOBAL_ACTION_HOME);
+        if (closing) return;
+        closing = true;
         Log.i(TAG, "settings page closed");
         notifier.sendThrottled("settings", Notifier.MID, getString(R.string.notify_settings_title),
                 getString(R.string.notify_settings_body));
         Toast.makeText(this, getString(R.string.protect_toast),
                 Toast.LENGTH_LONG).show();
+    }
+
+    private void cover() {
+        if (cover != null) return;
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        v.setGravity(Gravity.CENTER);
+        v.setBackgroundColor(Color.rgb(18, 52, 45));
+        TextView t = new TextView(this);
+        t.setText(getString(R.string.shield_checking));
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(18);
+        t.setGravity(Gravity.CENTER);
+        v.addView(t);
+        v.addView(button(getString(R.string.block_home), () -> performGlobalAction(GLOBAL_ACTION_HOME)));
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.OPAQUE);
+        getSystemService(WindowManager.class).addView(v, lp);
+        cover = v;
+    }
+
+    private void uncover() {
+        if (cover == null) return;
+        getSystemService(WindowManager.class).removeView(cover);
+        cover = null;
     }
 
     /** Compose製の設定画面では findAccessibilityNodeInfosByText が効かないため、木をたどって読む。 */
@@ -306,7 +371,8 @@ public class GuardService extends AccessibilityService {
         if (shutdownRegistered) unregisterReceiver(shutdown);
         shutdownRegistered = false;
         handler.removeCallbacks(tick);
-        handler.removeCallbacks(protect);
+        handler.removeCallbacks(guardAgain);
+        uncover();
         hide();
         super.onDestroy();
     }

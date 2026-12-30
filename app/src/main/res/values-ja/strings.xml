@@ -75,4 +75,5 @@
     <string name="notify_extend_button">+%1$d分</string>
     <string name="notify_extended_title">今日の上限を延ばしました</string>
     <string name="notify_extended_body">%1$d分延長しました。今日の上限は%2$d分です</string>
+    <string name="shield_checking">設定の画面を確認しています</string>
 </resources>
