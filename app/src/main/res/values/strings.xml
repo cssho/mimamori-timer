@@ -75,4 +75,5 @@
     <string name="notify_extend_button">+%1$d min</string>
     <string name="notify_extended_title">Today\'s limit was extended</string>
     <string name="notify_extended_body">Added %1$d min. Today\'s limit is now %2$d min</string>
+    <string name="shield_checking">Checking this settings screen</string>
 </resources>
